@@ -1,12 +1,14 @@
 # Object-flow Programming Language v0 Specification
 
-Revision: 0.5  
-Date: 2026-10-06  
-Supersedes: revision 0.4 (2026-10-03). CHANGELOG.md records what changed and what a document written against 0.4 has to do about it. A 0.4 document stays valid unless a composite leaves an output port unreturned or returns a name that is not an output port, or it uses the `scheduling` section, which this revision removes.
+Revision: 0.6  
+Date: 2026-12-20  
+Supersedes: revision 0.5 (2026-10-06). CHANGELOG.md records what changed and what a document written against 0.5 has to do about it. A 0.5 document stays valid unless it uses `compartments` or `compartment_map` as a name, which this revision reserves.
 
-A document names the revision it is written against with `spec_version` (2.1). This revision makes the returns of a composite correspond one to one with its output ports (12.3), the counterpart of the correspondence 11 states between a node's bindings and its target's input ports. 0.4 required a `returns` entry only for an Object-bearing output, through Object tracking completeness (13), so a declared Pure Data output could go unreturned -- and a node that bound it read a value nothing gave -- and a `returns` entry naming no output was not an error at all.
+A document names the revision it is written against with `spec_version` (2.1). This revision adds compartments (29), an Object type's declaration that it holds content in an interior coordinate system -- a plate's wells, a rack's positions -- and a process's declaration of how content moves between the compartments of its Object ports. v0 states no number of compartments and no way to name one, so a compartment is never an Object identity and never an address. A type that declares none has exactly one compartment, so a 0.5 document means what it meant before. It is an experimental feature (4.5), and `compartments` and `compartment_map` are now reserved (2.4). v0 still tracks no time and no quantity.
 
-This revision also removes the `scheduling_policies` feature: the `scheduling` section of a composite (23) and Object policy targets (24). v0 does not treat time. When an operation runs, how long an Object waits between operations, and the conditions it is kept in are left to the environment and the plan, and the section stated preferences about them that no validation outcome depended on. A `scheduling` section and the feature name are now validation errors. Sections 23 and 24 and rules 44-48 and 70 remain as stubs so that the numbering of the rest is unchanged, and the names the section used stay reserved (2.4).
+Revision 0.5 made the returns of a composite correspond one to one with its output ports (12.3), the counterpart of the correspondence 11 states between a node's bindings and its target's input ports. 0.4 required a `returns` entry only for an Object-bearing output, through Object tracking completeness (13), so a declared Pure Data output could go unreturned -- and a node that bound it read a value nothing gave -- and a `returns` entry naming no output was not an error at all.
+
+Revision 0.5 also removed the `scheduling_policies` feature: the `scheduling` section of a composite (23) and Object policy targets (24). v0 does not treat time. When an operation runs, how long an Object waits between operations, and the conditions it is kept in are left to the environment and the plan, and the section stated preferences about them that no validation outcome depended on. A `scheduling` section and the feature name are now validation errors. Sections 23 and 24 and rules 44-48 and 70 remain as stubs so that the numbering of the rest is unchanged, and the names the section used stay reserved (2.4).
 
 Revision 0.4 made the pairing of binding sections with port kinds a rule in both directions (11). 0.3 forbade an Object-bearing value under `bind` but stated the converse only as usage, so a Pure Data value under `state` was valid, and a reader that took the section at its word treated information as material. The section a port takes is now decided by the port's declared type, and for a type parameter by its declared domain.
 
@@ -32,7 +34,7 @@ The key goals of v0 are:
 
 1. Keep the core language small.
 2. Support structural `$import` for splitting descriptions across files without introducing a module system.
-3. Track Object-bearing values without implicit creation, loss, duplication, discard, or consumption.
+3. Track Object-bearing values without implicit creation, loss, duplication, discard, or consumption. Compartments (29) bound how content moves inside an Object without giving that content an identity of its own.
 4. Support structured dataflow patterns through explicit feature-gated node kinds.
 5. Leave when operations run to the implementation; v0 states no timing preference or constraint.
 6. Avoid deep subtyping, inheritance, refinement types, Optional, Result, union branch outputs, and dependent typing in v0.
@@ -262,6 +264,8 @@ ensures
 behavior
 exhausted
 units
+compartments
+compartment_map
 ```
 
 Every name in that list but `exhausted` is a structural key of the document, or was one. `scheduling`, `policies`, `during`, `object` and `to` were keys of the `scheduling` section, which revision 0.5 removed (23); they stay reserved, so that a name the language may use again does not become a process, port or node name in the meantime. `traits` stays reserved as the name of the top-level section that declares type traits (7.3); a process declares its behavior markers under `behavior` (15), which is a different vocabulary. `exhausted` is there for the other reason a name is reserved: a `do_while` node exposes a reserved output of that name (19.3), so were a target process free to declare an output called `exhausted`, a reference to `<node>.exhausted` would name two different values and there would be no way to say which.
@@ -638,9 +642,10 @@ node_branch
 generic_processes
 python_script_processes
 units
+compartments
 ```
 
-`units` is an **experimental** feature (4.5).
+`units` and `compartments` are **experimental** features (4.5).
 
 `scheduling_policies` was removed in revision 0.5 (23). It is not a v0 feature name, so a `features` section naming it is a validation error (rule 13).
 
@@ -684,6 +689,14 @@ units
 ```
 
 A unit suffix requires the feature even where the unit expression is dimensionless. `Float[1]` is the same type as `Float` (28.5), but writing it is use of the syntax.
+
+A type with a `compartments` section requires:
+
+```text
+compartments
+```
+
+A process with a `compartment_map` section, or with the `compartment_identity_map` behavior marker, also requires it. A type's empty `compartments: {}` requires the feature: writing the section is use of the syntax, as a dimensionless unit suffix is (4.3, 28.5).
 
 ### 4.4 Unsupported features vs validation errors
 
@@ -966,6 +979,15 @@ types:
 
   Robot:
     domain: object
+```
+
+An Object type may also declare `compartments` (29), saying that it holds content in an interior coordinate system:
+
+```yaml
+types:
+  Plate96:
+    domain: object
+    compartments: {}
 ```
 
 Object types should represent meaningful workflow state classes.
@@ -2395,7 +2417,7 @@ objects:
 
 If an `objects` section is present, no implicit completion is performed. The written `objects` section must account for all Object-bearing input and output slots. The marker is then a statement about how the process behaves, which the written `objects` section must agree with.
 
-`object_identity_map` is the only behavior marker v0 defines. A `behavior` entry naming anything else is a validation error. The section is named for what it describes rather than for this one marker, so a later revision can add a marker about a property other than Object behavior -- execution time, idempotence, reversibility -- without the section name having to change.
+`object_identity_map` and, under the `compartments` feature, `compartment_identity_map` (29.7) are the behavior markers v0 defines. A `behavior` entry naming anything else is a validation error. The section is named for what it describes rather than for this one marker, so a later revision can add a marker about a property other than Object behavior -- execution time, idempotence, reversibility -- without the section name having to change.
 
 **This marker does not say the process is a no-op.** A process may update `.view` metadata, consume time, or have any other effect that Object behavior does not describe. What it grants is a licence to infer the Object mapping and to reason about Object behavior; it says nothing about whether the process must be executed.
 
@@ -3214,6 +3236,9 @@ Implementations may report validation, portability, unsupported-feature, and ext
 90. Such a reference is instead resolved at each invocation that instantiates the process, by substituting that invocation's inferred type arguments into the target's port types and checking the expression against the resolved types. An invocation resolves only the type arguments it infers itself: where a type argument is a type parameter of the enclosing process, or where inference determined none, the contract is not checked at that invocation. A `where` constraint does not make a view field decidable, because a trait declares no field.
 91. View field names must match the v0 identifier grammar and must not contain `.`, but they are not subject to the reserved-name list: a view field name is only ever an outer key in a view schema or the single segment after `.view` in a contract reference, so it cannot be confused with a structural key.
 92. Where a validation error names a condition classified by the phase at which it is determined, the obligation is conditional on the implementation determining it at that phase. v0 requires no static inference of Array or traversal lengths, so an implementation that establishes emptiness or a length mismatch only at run or data phase reports it there, and not reporting it as a validation error is correct.
+93. Under the `compartments` feature (29), an Object type may declare that it holds content in an interior coordinate system, and a process may declare how content moves between the compartments of its Object ports. A type declaring none has exactly one compartment, so a document using the feature nowhere means what it meant without it. A compartment is not an Object identity and is never created, consumed, named, or addressed.
+94. A `compartment_map` entry is an upper bound, bounded further by a `kind`: `none`, `identity`, `one_to_one`, `one_to_many`, `many_to_one`, or `opaque`, each given by how many compartments one may draw from and reach. `identity` requires both ports to resolve to the same type. Composition multiplies the bounds over `0`, `1` and `many`, coexisting paths merge by adding them, and a `branch` joins its arms by taking their maximum, so no index arithmetic or length inference is required.
+95. A process declaring neither a `compartment_map` section nor the `compartment_identity_map` marker relates every (input port, output port) pair of its Object ports by `opaque`; an entry's `from` is an input port and its `to` an output port, so an Object a process creates stands in no relation to another it creates. One declaring either accounts for every such pair: a same-carrier pair left out is `identity`, and a cross-carrier pair left out is a validation error unless the `compartment_identity_map` marker accounts for it, which it does for every pair of the process, giving `identity` on one carrier and `none` across two.
 
 ---
 
@@ -3547,3 +3572,247 @@ processes:
 Because a unit conversion process is not checked by the IR, such processes should be written once in a file of this kind and imported, rather than repeated.
 
 **A vocabulary is imported once.** `$import` is structural inclusion, not a module system (3), and duplicate keys after import resolution are validation errors even where the two declarations are identical (3.2). A unit vocabulary must therefore reach a document by exactly one import path: a document that imports the vocabulary directly must not also import a library that imports it. This is a property of `$import` that `traits` and `types` share, and 28.1's declaration requirement makes it unavoidable for `units`. The practical arrangement is a single vocabulary file imported only by the top document, with library files declaring unit-annotated ports and leaving the atoms to their importer.
+
+## 29. Feature: `compartments`
+
+Compartments require the `compartments` feature, which is experimental (4.5).
+
+A carrier holds content in places it provides and does not move: a plate's wells, a rack's positions, a chip's channels. v0 tracks the carrier, which is an Object with an identity. It does not track what is in any one place, and until this section it could not say that the content of one place reached another. Compartments let a process say that, and no more than that.
+
+### 29.1 Declaring compartments
+
+An Object type may declare that it has compartments:
+
+```yaml
+types:
+  Plate96:
+    domain: object
+    compartments: {}
+
+  Tube15ml:
+    domain: object
+```
+
+`compartments` is allowed only where `domain` is `object`. On a `data` type it is a validation error.
+
+The declaration says that the type has an interior coordinate system. **It does not say how many compartments there are, and v0 gives no way to say so.** The mapping is empty; a non-empty one is left to a later revision.
+
+A type that does not declare `compartments` has **exactly one** compartment. A document that declares none therefore means exactly what it meant before this section existed, with no special provision made for that case.
+
+`compartments: {}` is a declaration about a type, not a type expression. `Plate<96>` and other parameterized Object types stay outside v0 (7.5).
+
+### 29.2 The compartments of a port
+
+The compartments of a port are the disjoint union, over the port's Object slots (5.2), of the compartments of each slot's type:
+
+```text
+compartments(p) = the disjoint union, over object_slots(p),
+                  of the compartments of that slot's Object type
+```
+
+A slot whose type declares none contributes one. A Pure Data port has no Object slots and so no compartments.
+
+**A compartment is not an Object identity.** It is never created, consumed, carried, bound, or returned; `object_slots` does not descend into it; no reference selects one; and a well of a plate is not a value the document can hold. What a compartment indexes is content, and v0 does not track content by identity at all. Nothing in this section is a way to address a well: a reference such as `inputs.p[3]` is no more available than it was before.
+
+### 29.3 Declaring how content moves
+
+A process declares how content moves between the compartments of its Object ports, in a `compartment_map` section. It is allowed only on an atomic process, as `objects` is (14), and its paths are written in the same explicit namespaces:
+
+```yaml
+processes:
+  pool_column:
+    kind: atomic
+    inputs:  {plate: Plate96, tube: Tube15ml}
+    outputs: {plate: Plate96, tube: Tube15ml}
+    objects:
+      map:
+        outputs.plate: inputs.plate
+        outputs.tube:  inputs.tube
+    compartment_map:
+      - from: inputs.plate
+        to:   outputs.tube
+```
+
+A `from` must name an Object-bearing **input** port of the process and a `to` an Object-bearing **output** port. A path naming a Pure Data port is a validation error, as it is in `objects` (14): such a port has no compartments at all. So is a `from` naming an output port, or a `to` naming an input port.
+
+Content moves from before a process to after it, and an atomic process has no interior in which one thing is earlier than another. Its input ports are what came before and its output ports what came after, which is the whole of the ordering available, so those are the two sides a relation has. Two output ports stand in no relation to each other, and neither do two input ports. Every pair this section speaks of -- in an entry, in the defaults of 29.6, in the marker of 29.7 -- is a pair of one input port and one output port.
+
+Each entry names a `from` port and a `to` port and says that content may move from the compartments of the one to the compartments of the other. An entry may carry a `kind` (29.4), which bounds how much may move.
+
+An Object a process creates (14.3) is named by an output port alone, so no entry relates it to another created Object. Nothing is lost by that. Where two created carriers hold content from one input carrier, the entries from that carrier to each of them already carry whatever correspondence the two have, and it is exactly as fine as that source's own: two `identity` entries from one plate put well *i* of each created plate against well *i* of the other, while two entries from a one-compartment trough put nothing against anything, there being nothing to put. Where they hold no content the document models, both are places where content originates (29.8) and there is no correspondence to state. Only where content moves out of one created carrier into another within one process is something lost, and 13.1 has lost it already: both slots carry the provenance `create`, and the Object layer does not relate them either. Filling one carrier and then pouring it into another is two operations at two times, and an atomic process is one.
+
+An entry is an **upper bound**, not an obligation. It says what the process may do; a process that moves nothing still satisfies every entry it declares. Like an `objects` declaration, it is trusted (14.1): the IR cannot observe what moved.
+
+`compartment_map` is a section of its own rather than a fifth entry of `objects`, because it is not the same kind of declaration. The four entries of `objects` relate Object slots and give each a fate or a provenance, and 13.1 quantifies over them. `compartment_map` relates compartments, gives no slot anything, and 13.1 never reaches it. Keeping it outside also keeps 14 and 15 free of an experimental feature that 4.5 allows a later revision to remove.
+
+The two are read together even so: which pairs of ports are on the same carrier is read from `objects.map` (29.6).
+
+### 29.4 Kinds
+
+An entry's `kind` bounds the relation between the two ports' compartments. A kind is a pair of bounds: how many compartments of `from` a compartment of `to` may draw from, and how many compartments of `to` a compartment of `from` may reach.
+
+| `kind` | origins : targets | what it says |
+|---|---|---|
+| `none` | 0 : 0 | no content crosses |
+| `identity` | 1 : 1, the diagonal | the content of compartment *i* reaches compartment *i* and no other |
+| `one_to_one` | 1 : 1 | at most one each way; which compartment answers to which is not stated |
+| `one_to_many` | 1 : many | nothing is merged |
+| `many_to_one` | many : 1 | nothing is divided |
+| `opaque` | many : many | nothing is claimed |
+
+Every kind is an **upper bound**. `one_to_many` does not say that content was divided, only that none was merged, and a transfer that is in fact one-to-one satisfies it. An entry with no `kind` is `opaque` where a kind could have been written.
+
+The middle four are the two-by-two of the two bounds. `identity` is `one_to_one` with its extent fixed to the diagonal, and `none` is the empty relation.
+
+A `kind` may be written on any entry. Where a port has a single compartment -- its Object slot being of a type that declares none (29.1) -- the shape of the relation fixes **one** of the two bounds and leaves the other to say what it says. A `Tube15ml` port receiving from a plate offers one compartment to reach, so the target bound says nothing there; the origin bound still does, and `many_to_one` on that pair says that the tube's content came from many wells while `one_to_one` says it came from at most one. The direction reverses for a tube dispensed into a plate. Only where **both** ports have a single compartment do the five kinds other than `none` coincide, and `none` still says that content does not cross.
+
+**`identity` requires the two ports to resolve to the same type.** Compartment *i* means something only within one coordinate system, and 7.5 puts a type's operational geometry in the type -- `Plate96` and `Plate384` are separate types because their well layouts differ. Two Object types are therefore two coordinate systems with no compartment in common, and `identity` between them would not denote. Every comparable rule in v0 carries such a condition (14.1); this is the same one. Content moved between two different Object types is written `one_to_one`, or a weaker kind.
+
+Where a port carries more than one Object slot, a compartment is located by its slot's place in the ordered family 5.2 gives and by its place within that slot's type, and the two ports' families are read in that order. `Array<Plate96>` against `Array<Plate96>` therefore denotes, while `Array<Plate96>` against `Plate96`, and against `Array<Plate384>`, does not. Where the two families have different lengths the correspondence is partial, which an upper bound tolerates: no length is inferred.
+
+Where a port's type is a type parameter (8), the `identity` condition is checked on the type the invocation resolves it to, in the graph phase that already infers type arguments and discharges `where` constraints (8.1). Two ports declared with the same parameter resolve to the same type whatever it is, which is the common case and needs no resolution at all. Where two different parameters are compared and one resolves to a **rigid** one -- a type parameter of the enclosing process -- there is no type to compare, and the check is not performed at that invocation, as 27's rule 90 leaves a contract unchecked for the same reason.
+
+### 29.5 Composition, merge, and join
+
+Read the bounds as `0`, `1` and `many`, where `0` absorbs, `1` is the unit, and `many` absorbs everything but `0`. Two relations in sequence compose by multiplying each bound:
+
+```text
+(a1, b1) then (a2, b2)  =  (a1 * a2, b1 * b2)
+```
+
+`identity` is the unit of composition and `none` its zero. `identity` after `identity` is `identity`, keeping the diagonal; every other composition keeps the bounds alone.
+
+A relation is held **per pair of ports**, and two further operations combine two relations held for the same pair. They are not the same operation, and using one for the other is unsound in one direction and useless in the other.
+
+Two relations that **both hold** -- two paths through a composite body that leave the same port and arrive at the same one (29.8) -- **merge**: the bounds add, so `1` and `1` make `many`. `none` is the unit of the merge. `identity` merges with `identity` to give `identity`, since the union of the diagonal with itself is the diagonal; this is the only pair whose extents are known well enough to combine exactly, and every other merge adds. Content that reaches a port by two routes is therefore `opaque` unless both routes left it where it was.
+
+Two relations of which **only one holds** -- the two arms of a `branch` (29.8) -- **join**: the bounds are taken at their maximum and the extents are unioned. The join of `identity` with `one_to_one` is `one_to_one`: whichever arm ran, a compartment drew on at most one.
+
+Merging a `branch` would make every branch whose arms both move content `opaque`; joining two coexisting paths would claim a bound that does not hold.
+
+Both bounds are read the same way, across **all** the pairs a port takes part in. How many origins one compartment of a `to` port has is the sum, over every `from` port related to it, of their origin bounds; how many compartments one compartment of a `from` port reaches is the sum, over every `to` port, of their target bounds. These readings are what a document asks a compartment relation for, and they are separate from both operations above, which combine two relations on one pair.
+
+A kind therefore bounds a port **pair**, not a port. `many_to_one` says that a compartment reaches at most one compartment *of that `to` port*, not at most one anywhere: a carrier that is also handed back relates to its own output port too, and that relation counts in the sum.
+
+Nothing here needs index arithmetic, length inference, or constraint solving. The whole computation is a lookup in a three-valued table, which is what keeps it inside the discipline 12.4.8 states.
+
+### 29.6 Defaults and accounting
+
+A process that declares neither a `compartment_map` section nor the `compartment_identity_map` marker relates **every (input port, output port) pair of its Object ports by `opaque`** (29.3). That is the bound v0 held before this section existed, and it is sound because `opaque` claims nothing.
+
+A process that declares either **accounts for every one of those pairs**:
+
+- A pair **on the same carrier** -- two ports related by `objects.map` -- that no entry mentions is **`identity`**. A process that moves content within a carrier says so, by writing `none`, `opaque`, or another kind for that pair.
+- A pair **on different carriers** that nothing accounts for is a **validation error**. An entry accounts for one, and so does the marker, which gives `none` to every cross-carrier pair (29.7). Writing `none` says that nothing crosses.
+
+The asymmetry is not about what an omission could mean. Within one carrier the two ports share a coordinate system, so leaving a pair out is itself a claim -- that nothing moved -- and it is the claim an author almost always means. Across two carriers `none` would serve as well: the empty relation needs no coordinate system to be stated in, and it is what an author means more often still, since most pairs of carriers in one process exchange nothing.
+
+The asymmetry is about what a wrong omission costs. A same-carrier pair left out claims that content stayed where it was inside one carrier, and a movement forgotten there overstates how clean that one carrier is. A cross-carrier pair left out would claim that nothing crossed at all, and `none` is the zero of composition (29.5): a forgotten crossing is not weakened but cut, and the path by which content reached the later carrier is gone from everything derived beyond it. A `compartment_map` carries no linearity and gives no fate, so nothing else would catch it. Finding such paths is what this section is for, and an omission is the one way to lose one in silence.
+
+The default is the strongest claim, and `opaque` is how an author stands down from it.
+
+### 29.7 The `compartment_identity_map` marker
+
+`compartment_identity_map` is a process-level behavior marker (15):
+
+```yaml
+processes:
+  read_plate:
+    kind: atomic
+    behavior:
+      - compartment_identity_map
+```
+
+It states that **the map on compartments is the identity**: every same-carrier (input port, output port) pair of the process's Object ports is `identity`, and every cross-carrier pair is `none`. Both halves are what the one word says. A map that is the identity sends each compartment to itself, and sending content to a compartment of another carrier is not that.
+
+It is the one-word form of the common case, a process that handles its carriers without moving what is inside them -- reading them, sealing them, centrifuging them, moving them -- and it holds however many carriers the process has. A transport step that carries a plate and a tube together carries the marker and writes nothing else.
+
+It does not say that a compartment has an identity to preserve; a compartment has none (29.2). The name is read as the identity map is read in mathematics, and the kind it names is the `identity` of 29.4.
+
+The marker and `object_identity_map` are independent, and neither implies the other. A process may preserve Object identity while mixing a plate's wells, and may leave content exactly where it is while renaming the port it comes out of, which `object_identity_map` pairs by name and so cannot describe.
+
+A process that pours one carrier's content into another does move content across carriers, whatever the Object layer consumes and creates, and this marker does not describe it. Such a process writes the entry -- `identity` across that pair where content keeps its compartment, another kind where it does not. The marker is for a process that moves nothing, and one entry is what it costs to be a process that moves something.
+
+The marker says in one word that the `compartment_map` is the identity, and the two names are read together. Where a process carries the marker and also writes a `compartment_map`, they must agree, as 15 requires of `object_identity_map` and a written `objects` section.
+
+### 29.8 Structured nodes and composites
+
+A structured node's compartment relation is read on its **unrolled body**: the target placed once per invocation, the carry threaded from one invocation to the next, composed and merged by 29.5. Two facts keep the result independent of the traversal length.
+
+**Every kind is idempotent** under composition, because `0`, `1` and `many` each multiply to themselves. A chain of L identical steps is one step, so a carry's relation to itself does not depend on how many times the body runs. This is the compartment counterpart of 12.4.5, where a skeleton does not depend on the iteration count for the same reason.
+
+**The only length-dependence left is paths merging at the carry.** L invocations write into one carry, one carry is read by L invocations, and L paths run from one carry port to another, each of which saturates a bound once L is two or more. v0 does not know L, and 92 frees it from inferring one, so it saturates unconditionally. The result over-approximates, and over-approximating is sound.
+
+Node by node:
+
+- **`map`** carries the target's relation **unchanged, lifted element-wise**: invocation *i* takes element *i* of every `each` source, zipped (17), and writes element *i* of every collected output. This is forced rather than chosen: 21 gives `map` the binding sections `each` and `bind`, and 11 keeps `bind` to Pure Data, so a `map` target's Object inputs come from `each` alone and no relation can cross two elements.
+
+  What carries over is the kind, not the element correspondence. A relation lifted this way is in fact block-diagonal by element, and the six kinds of 29.4 have no way to say so: a `many_to_one` over two Arrays leaves it open whether a well of one element reached the tube of another. The bound survives and the block structure does not, which is the same boundary 29.4 draws when it locates a compartment by its slot's place in the ordered family.
+
+  A traversal length of zero needs no widening here, unlike a `fold`'s carry. Nothing is threaded past the invocations, so there is nothing to come back unchanged: the `each` sources are empty, every collected output is an empty Array (17), and an Array of no elements has no Object slots and so no compartments (29.2), of which every kind is true.
+- **`fold`** has five edges, because a `carry` section may bind more than one Object port (11). It carries the target's relation from an `each` input to a `collect` output **unchanged, lifted element-wise** as `map`'s is: invocation *i* reads element *i* and writes element *i* in traversal order (18.1), so that is one path and nothing saturates. It leaves a carry port's relation **to itself** unchanged. It saturates the origin bound of what reaches a carry port from `each`; saturates the target bound of what leaves a carry port for a `collect` output; and saturates **both** bounds between **two different carry ports**.
+
+  The first of the five is where a `fold` keeps what a `map` keeps, and it is also the one a carry can take away. A path from `each` through a carry port to a `collect` output composes and merges like any other, and merging it with the direct path is what makes such an output `opaque` when the carry is both written and read. A protocol that pools and redistributes has that shape, and `opaque` is the true answer for it.
+
+  What decides each of those is how many paths the unrolled body holds between the two ports. One path composes and nothing saturates, which is the first case: a carry port reaches itself only by threading every invocation. One path per invocation merges, and the merge saturates whichever bounds the paths carry. A `carry` section may bind more than one Object port (11), and a process that reads one carried Object and writes into another is the last case -- the shape of a protocol that keeps its carriers in place and moves content between them, where content may enter the second carrier at any invocation. None of this is a rule of its own; 29.5 gives it.
+- **`do_while`** bears compartments only on its carried ports, since 19 admits no Object-bearing output that is not a carry. A carry port's relation to **itself** is unchanged, for the reason a `fold`'s is. Where a `carry` section binds more than one Object port -- 19 admits that as 18 does, and its own example binds two -- the relation **between two different carry ports saturates both bounds**, also for the reason a `fold`'s does: content may enter the second carrier at any invocation, so the unrolled body holds one path per invocation between those two ports and 29.5 merges them. Having no `each`, a `do_while` has neither of the two saturations that involve one; invoking its target at least once (19), it needs no widening for an empty traversal. Those are the only things it does not share with a `fold`'s carry.
+- **`branch`** takes the **join** of its two arms for each port pair -- the maximum, not the merge (29.5) --, where 20.2 requires the arms to agree on Object identity. An Object identity must be determined because a binding downstream refers to it; a compartment relation is only ever read as an upper bound, and nothing binds to it.
+
+  Where `else` is omitted, the arm 20 supplies in its place contributes the **identity map**: that arm returns each Object-bearing branch argument as the same-name output with the same physical identity, so content stays where it is -- `identity` on a same-carrier pair and `none` across two, which is what 29.7's marker says in one word. The `opaque` of 29.6 is not what it contributes. That default bounds a process that declines to describe itself, and this arm is not a process and declines nothing: 20 describes it.
+
+A **`fold`'s carry port additionally joins its relation to itself with `identity`**, a join and not a merge for the same reason as a `branch`: either `each` was empty or it was not. Where `each` is empty the target is never invoked and the carry comes back with its content unchanged (18.2), which `none` would contradict.
+
+No other pair of the node needs this. At a traversal length of zero nothing reaches a carry port from `each`, nothing leaves one for a `collect` output, a `collect` output is an empty Array, and nothing crosses between two carry ports; the bounds those pairs already carry cover all of it. And no kind but `none` is contradicted even on the pair that does need it, since `identity` is (1, 1) on the diagonal and sits inside every other kind's bounds. So one pair and one kind is the whole of what this widening changes. `do_while` invokes its target at least once and needs no widening at all.
+
+A **composite's** relation is composed along its bindings and `returns`. The walk is not the skeleton's: a skeleton follows one chain per Object because linearity (12.2) makes each value's consumer unique, while one `from` port may relate to several `to` ports. A compartment relation therefore propagates forward over the body's dependency order, reusing that order and nothing else, and merging (29.5) wherever two paths arrive at one pair. Only the count of edges changes; the computation at each edge is the table lookup 29.5 describes, so 12.4.8 holds as it does there.
+
+A composite's own ports are where a relation is **derived**, because they are what an enclosing document binds to. The same composition **reads** between any two ports of a body, where the body's own dependency order says which of the two is the earlier -- an ordering an atomic process does not have, which is why 29.3 gives an entry one input port and one output port. A pair that composes to `none` says that the later port's content has no origin at the earlier one; it locates where content entered rather than losing what was known. `objects.create`, a `none` written on a same-carrier pair, and an Object whose earlier history the document does not model are one thing read three ways -- a place where content originates -- and none of them needs a declaration of its own.
+
+### 29.9 Validation
+
+1. `compartments` on a type whose `domain` is not `object` is a validation error.
+2. A non-empty `compartments` mapping on a type is a validation error in this revision.
+3. A `from` or `to` path that does not name an Object-bearing port of the process is a validation error (29.3), and so is a `from` naming an output port or a `to` naming an input port.
+4. A `kind` outside the six of 29.4 is a validation error.
+5. `kind: identity` between ports whose resolved types differ is a validation error.
+6. Where a process declares a `compartment_map` section and does not carry the `compartment_identity_map` marker, an (input port, output port) pair of Object ports on different carriers that no entry mentions is a validation error (29.6). The marker accounts for every such pair on its own (29.7), so a process carrying it owes no entry whatever its carriers.
+7. A `compartment_map` section on a process that is not atomic is a validation error, as for `objects` (14).
+8. Where a process carries `compartment_identity_map` and a written `compartment_map` disagrees with it, that is a validation error (29.7).
+
+Checks 5 and 6 are made after generic instantiation, where the resolved types and the Object map are known (8.1). Check 5 is skipped at an invocation that compares two type parameters and resolves one of them to a rigid type parameter (29.4).
+
+### 29.10 Example (non-normative)
+
+A column of a plate is pooled into a tube, and the plate comes back:
+
+```yaml
+types:
+  Plate96:  {domain: object, compartments: {}}
+  Tube15ml: {domain: object}
+
+processes:
+  pool_column:
+    kind: atomic
+    inputs:  {plate: Plate96, tube: Tube15ml}
+    outputs: {plate: Plate96, tube: Tube15ml}
+    objects:
+      map:
+        outputs.plate: inputs.plate
+        outputs.tube:  inputs.tube
+    compartment_map:
+      - from: inputs.plate
+        to:   outputs.tube
+        kind: many_to_one             # the tube may draw on many wells
+      - from: inputs.plate
+        to:   outputs.plate
+        kind: identity                # what stays, stays where it was
+      - from: inputs.tube
+        to:   outputs.plate
+        kind: none                    # the tube's content does not reach the plate
+```
+
+`inputs.tube -> outputs.tube` is a same-carrier pair that no entry mentions, so it is `identity`: what was already in the tube does not move. `inputs.tube -> outputs.plate` is a pair across carriers, which 29.9-6 requires an entry for, and `none` is how a process says that nothing crosses; leaving it out is a validation error.
+
+`Tube15ml` declares no `compartments` and so has one, which forces the target bound of the first entry and leaves its origin bound free (29.4). Written `one_to_one` instead, that entry would say the tube drew on a single well -- a cherry-pick rather than a pool.
+
+Read against the plate's compartments afterwards: a well of `outputs.plate` draws on exactly one well of `inputs.plate`, so nothing in the plate was mixed; the tube draws on many, so its content may have come from any well of the plate.

@@ -7,6 +7,17 @@ This file records what changed and what a document written against the previous
 revision has to do about it. Why a rule is the way it is belongs in the
 specification itself.
 
+## 0.6 (unreleased)
+
+### Added
+
+- Compartments (29), an experimental feature: an Object type may declare that it holds content in an interior coordinate system, and a process may declare how content moves between the compartments of its Object ports, bounded by one of six kinds. v0 states no number of compartments and no way to name one. The `compartment_identity_map` behavior marker (29.7) says in one word that a process moves content neither between the compartments of one carrier nor from one carrier to another.
+
+### Migrating from 0.5
+
+- `compartments` and `compartment_map` are reserved names (2.4). A 0.5 document using either as a name renames it.
+- Nothing else changes. An Object type that declares no `compartments` has exactly one, which is what every 0.5 document describes.
+
 ## 0.5 - 2026-10-06
 
 ### Changed

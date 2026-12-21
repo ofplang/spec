@@ -2358,8 +2358,8 @@ needs `C_p = C_q`. That requirement is spec 29.4's condition that the two ports 
 same type, read here: two Object types are two coordinate systems with no compartment in
 common, so a diagonal between them does not denote. `full` requires nothing.
 
-> **Lemma K1.** `gamma` is injective, and `K` ordered by `k <= k'` iff `gamma(k)` is contained
-> in `gamma(k')` is a lattice.
+> **Lemma K1.** Where `C_p` and `C_q` each have at least two elements, `gamma` is injective,
+> and `K` ordered by `k <= k'` iff `gamma(k)` is contained in `gamma(k')` is a lattice.
 >
 > ```
 >                    opaque
@@ -2376,6 +2376,16 @@ common, so a diagonal between them does not denote. `full` requires nothing.
 *Proof.* By enumeration over the six kinds and every relation on a three-element compartment
 set. `one_to_many` and `many_to_one` are incomparable, and the remaining comparabilities are
 the chain shown. []
+
+**The hypothesis is not idle.** A bound that counts the compartments of a port with one of
+them cannot be exceeded, so `gamma` stops separating the kinds that differ in that bound
+alone. Between two singletons the five kinds other than `none` admit the same two relations,
+the empty one and the one pair; between a singleton and a set of two or more, one of the two
+bounds still separates and the other does not. `K` is a quotient of the lattice above there,
+which is what spec 29.4 states. The kind written there is not thereby idle: a `map` carries
+it onto Arrays of the two types unchanged (A.6), where the hypothesis holds again and the
+kinds separate. That is why spec 29.4 asks for the kind that is physically true even where a
+weaker one denotes the same set.
 
 **`none` is the bottom and `opaque` the top.** A kind is a claim, and the order is how much it
 admits: `none` admits the empty relation alone, `opaque` admits every relation. A.4 shows this

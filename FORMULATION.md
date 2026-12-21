@@ -2358,8 +2358,16 @@ needs `C_p = C_q`. That requirement is spec 29.4's condition that the two ports 
 same type, read here: two Object types are two coordinate systems with no compartment in
 common, so a diagonal between them does not denote. `full` requires nothing.
 
-> **Lemma K1.** Where `C_p` and `C_q` each have at least two elements, `gamma` is injective,
-> and `K` ordered by `k <= k'` iff `gamma(k)` is contained in `gamma(k')` is a lattice.
+`K` carries an order of its own, read off the triples and not off any `C_p`:
+
+```
+k <= k'   iff   origins(k) <= origins(k'), targets(k) <= targets(k'),
+                and extent(k) <= extent(k')
+
+                0 < 1 < many               empty < diagonal < full
+```
+
+> **Lemma K1.** `(K, <=)` is a lattice:
 >
 > ```
 >                    opaque
@@ -2372,24 +2380,37 @@ common, so a diagonal between them does not denote. `full` requires nothing.
 >                        |
 >                      none
 > ```
+>
+> `gamma` is **monotone**: `k <= k'` gives `gamma(k)` contained in `gamma(k')`, over every
+> `C_p` and `C_q` on which both kinds denote. Where `C_p` and `C_q` each have at least two
+> elements it is an **order embedding**: the containment holds only where `k <= k'` does,
+> and `gamma` is injective.
 
-*Proof.* By enumeration over the six kinds and every relation on a three-element compartment
-set. `one_to_many` and `many_to_one` are incomparable, and the remaining comparabilities are
-the chain shown. []
+*Proof.* The lattice by inspection of the six triples, which are closed under the componentwise
+minimum and maximum of the two bound orders and the extent order; `one_to_many` and
+`many_to_one` are incomparable, and the rest is the chain shown. Monotone because a smaller
+bound and a smaller extent are stronger requirements on `R` -- the clause "on which both
+denote" is what `none <= identity` needs, `gamma(identity)` being nothing at all where `C_p`
+and `C_q` differ. The embedding by enumeration over every relation on a three-element
+compartment set. []
 
-**The hypothesis is not idle.** A bound that counts the compartments of a port with one of
-them cannot be exceeded, so `gamma` stops separating the kinds that differ in that bound
-alone. Between two singletons the five kinds other than `none` admit the same two relations,
-the empty one and the one pair; between a singleton and a set of two or more, one of the two
-bounds still separates and the other does not. `K` is a quotient of the lattice above there,
-which is what spec 29.4 states. The kind written there is not thereby idle: a `map` carries
-it onto Arrays of the two types unchanged (A.6), where the hypothesis holds again and the
-kinds separate. That is why spec 29.4 asks for the kind that is physically true even where a
-weaker one denotes the same set.
+**Where `gamma` stops being faithful.** A bound that counts the compartments of a port with
+one of them cannot be exceeded, so `gamma` stops separating the kinds that differ in that
+bound alone. Between two singletons the five kinds other than `none` admit the same two
+relations, the empty one and the one pair; between a singleton and a set of two or more, one
+of the two bounds still separates and the other does not. The order is untouched, being read
+off the triples, but below the hypothesis `gamma` no longer reflects it, and inclusion of the
+denoted sets is not even antisymmetric there -- which is why the order is not defined from it.
+That degeneracy is what spec 29.4 states. The kind written there is not thereby idle: a `map`
+carries it onto Arrays of the two types unchanged (A.6), where `gamma` is faithful again. That
+is why spec 29.4 asks for the kind that is physically true even where a weaker one denotes the
+same set.
 
-**`none` is the bottom and `opaque` the top.** A kind is a claim, and the order is how much it
-admits: `none` admits the empty relation alone, `opaque` admits every relation. A.4 shows this
-is not the order composition respects, and that the exception is `none`.
+**`none` is the bottom and `opaque` the top.** The order compares the two bounds and the
+extent, and a kind is a claim, so to go up it is to claim less: `none` bounds both counts at
+zero and fixes the relation to the empty one, `opaque` bounds neither and fixes nothing. By K1
+that is also how much each admits, wherever `gamma` is faithful. A.4 shows this is not the
+order composition respects, and that the exception is `none`.
 
 ### A.4 The three operations
 
@@ -2411,17 +2432,18 @@ join(k1, k2)      bounds at their maximum, extents unioned
 
 > **Lemma K3 (the structure).** `(K, compose, identity, none)` is a commutative monoid with
 > zero in which **every element is idempotent**. `(K, merge, none)` is a commutative monoid.
-> `join` is the least upper bound of the lattice K1 gives, and `join(k1, k2) <=
+> `join` is the least upper bound in the lattice of A.3, and `join(k1, k2) <=
 > merge(k1, k2)` for every pair. All three operations are monotone in `<=`.
 
-*Proof of K2 and K3.* By enumeration: 36 pairs and 216 triples for the laws, and every relation
-on a three-element compartment set for soundness. []
+*Proof of K2 and K3.* By enumeration: 36 pairs and 216 triples for the laws, and every pair of
+relations over compartment sets of one, two and three elements on each side for soundness --
+rectangular ones included, a plate against a tube being one. []
 
 Two consequences are worth stating, because the specification argues from both.
 
 **`none` is the bottom of the order and the zero of composition.** `compose` is associative,
 commutative and idempotent, so it is a semilattice operation in its own right -- but for the
-order K1 gives, with `none` moved from the bottom to the **top**. The strongest claim a kind can
+order of A.3, with `none` moved from the bottom to the **top**. The strongest claim a kind can
 make is also the one that absorbs along a path. This is the whole content of spec 29.6's
 asymmetry: a same-carrier pair left out defaults to `identity` and a movement forgotten there
 is merely overstated, while a cross-carrier pair left out would default to `none`, and a

@@ -2358,6 +2358,14 @@ needs `C_p = C_q`. That requirement is spec 29.4's condition that the two ports 
 same type, read here: two Object types are two coordinate systems with no compartment in
 common, so a diagonal between them does not denote. `full` requires nothing.
 
+**Membership does not depend on the ambient sets.** Whether `R` lies in `gamma(k)` is a
+question about `R`: the counts bounded are counts of pairs in `R`, a compartment in no pair
+contributes nothing to either, and lying inside the diagonal is a property of `R` as well. A
+relation may therefore be read inside any `C_p` and `C_q` holding the compartments it names --
+the same set on both sides where the extent is `diagonal` -- and it lies in the same kinds
+there. `gamma(k)` is also closed downwards: dropping pairs lowers the counts and keeps `R`
+inside the diagonal. Both proofs below settle every size from a finite enumeration this way.
+
 `K` carries an order of its own, read off the triples and not off any `C_p`:
 
 ```
@@ -2391,8 +2399,10 @@ minimum and maximum of the two bound orders and the extent order; `one_to_many` 
 `many_to_one` are incomparable, and the rest is the chain shown. Monotone because a smaller
 bound and a smaller extent are stronger requirements on `R` -- the clause "on which both
 denote" is what `none <= identity` needs, `gamma(identity)` being nothing at all where `C_p`
-and `C_q` differ. The embedding by enumeration over every relation on a three-element
-compartment set. []
+and `C_q` differ. The embedding by enumeration over every relation on a two-element
+compartment set on each side, which settles every size: where `k <= k'` fails, some `R` in
+`gamma(k)` is outside `gamma(k')` there, and the same `R` read inside any larger `C_p` and
+`C_q` is outside it still. []
 
 **Where `gamma` stops being faithful.** A bound that counts the compartments of a port with
 one of them cannot be exceeded, so `gamma` stops separating the kinds that differ in that
@@ -2435,9 +2445,13 @@ join(k1, k2)      bounds at their maximum, extents unioned
 > `join` is the least upper bound in the lattice of A.3, and `join(k1, k2) <=
 > merge(k1, k2)` for every pair. All three operations are monotone in `<=`.
 
-*Proof of K2 and K3.* By enumeration: 36 pairs and 216 triples for the laws, and every pair of
-relations over compartment sets of one, two and three elements on each side for soundness --
-rectangular ones included, a plate against a tube being one. []
+*Proof of K2 and K3.* The laws by enumeration over the 36 pairs and 216 triples. For soundness,
+`join` needs no relation at all: `k1` and `k2` are both below `join(k1, k2)`, and `gamma` is
+monotone. `compose` and `merge` by enumeration over every pair of relations on compartment sets
+of one, two and three elements on each side -- rectangular ones included, a plate against a
+tube being one. That settles every size: a bound is broken by at most two compartments on the
+side it counts, together with the ones they meet at, and `gamma` is closed downwards, so a
+counterexample over any `C_p`, `C_q` and `C_r` restricts to one inside the range enumerated. []
 
 Two consequences are worth stating, because the specification argues from both.
 

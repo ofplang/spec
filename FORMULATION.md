@@ -6,7 +6,7 @@ This document accompanies `SPECIFICATION.md`. It defines a core calculus `ofp-co
 desugaring from v0 documents into it, a typing discipline that computes Object skeletons,
 an operational semantics, and the results proved about them.
 
-Section references of the form "spec N" point to `SPECIFICATION.md`, **revision 0.2**. A
+Section references of the form "spec N" point to `SPECIFICATION.md`, **revision 0.6**. A
 reference names what that revision numbers it; where a later revision renumbers or changes
 what a reference names, this document is behind it until it is updated.
 
@@ -88,6 +88,14 @@ runtime failures              spec 25
 
 Proposition 4 shows the erasure does not change what a document denotes, so these layers
 can be checked independently. Section 2.3 gives the order.
+
+The core also does not read `compartment_map` (spec 29). That section is not erased by `D1`;
+it is outside what `D` translates at all. It relates compartments rather than Object slots,
+gives no slot a fate or a provenance, and contributes to neither the skeleton, the types, nor
+the phases (spec 29.3). `compartments` is an **experimental** feature (spec 4.5), which a
+later revision may change or remove without a migration path, so what is proved about it is
+proved in **appendix A** and the body does not depend on it. This paragraph is the only
+place the body names that appendix.
 
 ---
 
@@ -2050,8 +2058,8 @@ normal form. In the absence of a unit suffix every numeric type is dimensionless
 generalized relation is the original one, and no rule, default or global condition
 changes.
 
-The eight features of spec 4.2 all satisfy the guideline, so Proposition 6 holds
-unconditionally.
+Every feature of spec 4.2 that this document models satisfies the guideline, so Proposition 6
+holds unconditionally for those. `compartments` is not among them (0.3).
 
 ### 15.10 Proposition 8: cost
 
@@ -2274,6 +2282,271 @@ flow of Objects, not about protocols.
 Item 5 is the one that reaches furthest. **That the IR cannot observe physical identity is not a
 convenience of formalization but a property of the subject**, and spec 14.1's trust boundary can
 be read as its reflection.
+
+---
+
+## Appendix A. The compartment algebra
+
+### A.1 Status, and why this is an appendix
+
+`compartments` (spec 29) is an **experimental** feature (spec 4.5): its specification may be
+changed or removed in a later revision of v0 without a migration path. This appendix is
+therefore kept apart from the body. **Nothing in sections 1 to 17 depends on it.** Section 0.3
+names it once, and that pointer is the only reference in this direction.
+
+The specification draws the same line on its own side. `compartment_map` is a section of its
+own rather than a fifth entry of `objects`, and spec 29.3 gives keeping spec 14 and spec 15
+free of an experimental feature as one of its reasons.
+
+Results here carry the prefix `K`, so that removing the appendix removes no number used
+elsewhere. The convention is the document's own: auxiliary results carry letters to keep them
+apart from the numbered ones (0.2).
+
+`units` is also experimental and is **not** kept apart -- it appears in 4.1, in `M-PRIM`, and
+in the classification of 2.2. The difference is the one 15.9 names. `units` generalizes a
+relation existing rules refer to, identity of types, and a generalization cannot be isolated
+from what it generalizes. `compartments` generalizes nothing: it adds a section of its own and
+eight conditions on it (spec 29.9), and changes no existing rule, default, or global
+condition. It therefore satisfies the guideline of 15.9, and isolation, unavailable for
+`units`, is available for it.
+
+### A.2 What is modelled, and what is given
+
+Two things are formalized: the algebra of kinds (spec 29.4, 29.5), and the derivation of a
+composite's relation over its body (spec 29.8).
+
+**Content itself is not modelled.** Section 9 interprets a type as a set of values with no
+interior structure, so nothing below is a statement about a run. The results take the relation
+each atomic process realizes as **given**, and say what follows for a composite built from
+them. That hypothesis is discharged where spec 14.1 discharges an `objects` declaration: at the
+trust boundary of 2.4, layer 1. Spec 29.3 says as much -- an entry is an upper bound and it is
+trusted, because the IR cannot observe what moved.
+
+So every result here has the form *if each atomic process does what it declares, then the
+composite does what is derived*. A.7 says what a content semantics would need.
+
+### A.3 Kinds as sets of relations
+
+Write `C_p` for the compartments of a port `p` (spec 29.2). v0 states no number of compartments
+and no way to name one, and nothing below needs either: it needs only that each port has such a
+set. A port whose type declares no compartments has a singleton (spec 29.1).
+
+A kind is two bounds and an extent.
+
+```
+b ::= 0 | 1 | many                      read as "at most"
+e ::= empty | diagonal | full
+
+none       (0,    0,    empty)     one_to_many  (1,    many, full)
+identity   (1,    1,    diagonal)  many_to_one  (many, 1,    full)
+one_to_one (1,    1,    full)      opaque       (many, many, full)
+```
+
+`origins(k)` bounds how many compartments of the `from` port one compartment of the `to` port
+may draw from, and `targets(k)` how many compartments of the `to` port one compartment of the
+`from` port may reach. A kind denotes a **set of relations**:
+
+```
+gamma(k) = { R subset of C_p x C_q |
+             |{a : (a,b) in R}| <= origins(k)  for every b in C_q,
+             |{b : (a,b) in R}| <= targets(k)  for every a in C_p,
+             R respects extent(k) }
+```
+
+`empty` requires `R` to be empty and `diagonal` requires `R` to lie inside the diagonal, which
+needs `C_p = C_q`. That requirement is spec 29.4's condition that the two ports resolve to the
+same type, read here: two Object types are two coordinate systems with no compartment in
+common, so a diagonal between them does not denote. `full` requires nothing.
+
+> **Lemma K1.** `gamma` is injective, and `K` ordered by `k <= k'` iff `gamma(k)` is contained
+> in `gamma(k')` is a lattice.
+>
+> ```
+>                    opaque
+>                   /      \
+>         one_to_many      many_to_one
+>                   \      /
+>                   one_to_one
+>                        |
+>                    identity
+>                        |
+>                      none
+> ```
+
+*Proof.* By enumeration over the six kinds and every relation on a three-element compartment
+set. `one_to_many` and `many_to_one` are incomparable, and the remaining comparabilities are
+the chain shown. []
+
+**`none` is the bottom and `opaque` the top.** A kind is a claim, and the order is how much it
+admits: `none` admits the empty relation alone, `opaque` admits every relation. A.4 shows this
+is not the order composition respects, and that the exception is `none`.
+
+### A.4 The three operations
+
+Spec 29.5 gives three ways to put two kinds on one port pair together.
+
+```
+compose(k1, k2)   bounds multiply        0 absorbs, 1 is the unit, many absorbs the rest
+                  diagonal survives only where both steps kept it
+
+merge(k1, k2)     bounds add             0 is the unit, anything else twice is many
+                  exact where both extents are known: diagonal with diagonal is diagonal
+
+join(k1, k2)      bounds at their maximum, extents unioned
+```
+
+> **Lemma K2 (the operations are sound).** For `R1` in `gamma(k1)` and `R2` in `gamma(k2)`:
+> `R1 ; R2` lies in `gamma(compose(k1, k2))`; `R1 union R2` lies in `gamma(merge(k1, k2))`; and
+> `gamma(k1)` and `gamma(k2)` are both contained in `gamma(join(k1, k2))`.
+
+> **Lemma K3 (the structure).** `(K, compose, identity, none)` is a commutative monoid with
+> zero in which **every element is idempotent**. `(K, merge, none)` is a commutative monoid.
+> `join` is the least upper bound of the lattice K1 gives, and `join(k1, k2) <=
+> merge(k1, k2)` for every pair. All three operations are monotone in `<=`.
+
+*Proof of K2 and K3.* By enumeration: 36 pairs and 216 triples for the laws, and every relation
+on a three-element compartment set for soundness. []
+
+Two consequences are worth stating, because the specification argues from both.
+
+**`none` is the bottom of the order and the zero of composition.** `compose` is associative,
+commutative and idempotent, so it is a semilattice operation in its own right -- but for the
+order K1 gives, with `none` moved from the bottom to the **top**. The strongest claim a kind can
+make is also the one that absorbs along a path. This is the whole content of spec 29.6's
+asymmetry: a same-carrier pair left out defaults to `identity` and a movement forgotten there
+is merely overstated, while a cross-carrier pair left out would default to `none`, and a
+crossing forgotten there is not weakened but **cut** -- every path through it vanishes from
+everything derived beyond. Spec 29.6 makes the second a validation error for that reason, and
+`saturate` (A.6) leaves `none` alone for the same one.
+
+**`merge(k, k)` is `opaque` for every kind but `none` and `identity`.** Content reaching a port
+by two routes is `opaque` unless both routes left it where it was (spec 29.5). Those two are
+the only fixed points of `merge` that say anything; `opaque` is one because it is the top.
+
+### A.5 The derivation over a body
+
+A composite's body is a set of nodes over **values**, a value being a pair of a node id and a
+port name together with the composite's own `inputs`. `src(n, i)` is the value the input port
+`i` of node `n` is bound to. Each node `n` carries a relation `rho_n` from (input port, output
+port) pairs to kinds. By acyclicity (spec 10.2, rule 21b) the dependency graph is a DAG.
+
+Fix a set of **seeds**, the composite's Object-bearing input ports. The walk computes
+`reach(v)(s)` in `K`, how content at seed `s` may arrive at value `v`:
+
+```
+reach(inputs.s)(s)  =  identity
+reach(n, o)(s)      =  merge over input ports i of  compose(reach(src(n, i))(s), rho_n(i, o))
+```
+
+with an absent entry read as `none`. The composite's own relation is read at its `returns`.
+
+> **Lemma K4.** The equations have a unique solution.
+
+*Proof.* Each value's entry refers only to entries at values strictly earlier in the dependency
+order, which is well-founded because the graph is a DAG. []
+
+> **Proposition K1 (the derived relation does not depend on the walk).** Any two topological
+> orders of a body compute the same `reach`, hence the same relation at the composite's ports.
+
+*Proof.* By K4 each entry is a function of the entries at its sources alone, and every
+topological order visits those first. The solution is unique, so the two agree. []
+
+This is the compartment counterpart of Proposition 3 (15.7), and it is what makes "the kind of
+a port pair" a property of the document rather than of a walk. Without it the question an
+implementation answers about a composite would have no well-defined answer to give.
+
+> **Proposition K2 (conditional soundness).** Assign to each node `n` and each pair `(i, o)` an
+> actual relation `R_n(i, o)` in `gamma(rho_n(i, o))`. Let the actual relation between two
+> values be the union, over every path between them in the body, of the composition of the
+> `R_n` along it. Then for every pair `(i, o)` of the composite's own ports, that actual
+> relation lies in `gamma` of the derived kind.
+
+*Proof.* Induction over the dependency order, using K2 at each step: composition along an edge
+is sound by `compose`, and the union of the paths arriving at one value is sound by `merge`. []
+
+**The hypothesis is the trust boundary and not a lemma.** `R_n` in `gamma(rho_n)` says the
+driver moved content the way the process declared it would, which is layer 1 of 2.4. Nothing
+here establishes it, and spec 29.3 states that nothing can.
+
+**Merging where paths meet is finer than summing over paths.** `compose` does not distribute
+over `merge`; it distributes in one direction only,
+
+```
+compose(merge(b, c), a)  <=  merge(compose(b, a), compose(c, a))
+```
+
+so the walk above, which merges at each value as paths arrive, is sound and never coarser than
+enumerating paths and merging at the end. The inequality is strict in exactly 3 of the 216
+triples, and in all three `b` and `c` are `identity`: two paths that both left content where it
+was union to the diagonal rather than to twice it, and only `merge` applied before the
+composition can see that. Enumerating paths would lose it, and there is no path count at which
+it comes back.
+
+### A.6 Structured nodes
+
+Spec 29.8 reads a structured node on its unrolled body, the target placed once per invocation
+and the carry threaded. Two facts keep the result free of the traversal length `L`, which v0
+does not know and rule 92 frees it from inferring.
+
+> **Lemma K5 (a chain collapses).** `compose` is idempotent (K3), so a chain of `L` copies of
+> one kind is that kind, for every `L >= 1`.
+
+A carry port's relation to itself is therefore independent of `L`. This is the compartment
+counterpart of 12.4.5, where a skeleton does not depend on the iteration count for the same
+reason.
+
+What is left is the confluences: `L` invocations writing into one carry, one carry read by `L`
+invocations, and `L` paths between two different carry ports. Spec 29.8 saturates the bound on
+whichever side the confluence lies.
+
+> **Lemma K6 (saturation is sound, and least).** Let the `L` paths relate **disjoint** groups of
+> compartments on the saturated side -- element `i` of an `each` Array contributing its own
+> compartments. Then the union over `L >= 0` invocations lies in `gamma` of the kind with that
+> bound raised to `many` and its extent widened to `full`, and that kind is the `<=`-least one
+> holding for every `L`.
+
+The extent is the cost: `identity` from an `each` port becomes `many_to_one`, not `one_to_one`,
+because the union of `L` diagonals from `L` different elements into one carrier is not a
+diagonal. `none` is exempt, by A.4: no path is no path at any `L`, and saturating it would
+invent a crossing and lose what spec 29.8 keeps a `none` for.
+
+A `fold`'s carry port additionally joins its self-relation with `identity`, because `each` may
+be empty and the carry then comes back unchanged (spec 18.2).
+
+> **Lemma K7.** `join(k, identity)` is `k` for every kind but `none`, and `join(none, identity)`
+> is `identity`.
+
+So the widening changes one kind on one pair and nothing else, which is what spec 29.8 claims
+for it. The lemma is also why `join` and not `merge` is right there: either the traversal was
+empty or it was not.
+
+**What `map` preserves, and what it does not.** A `map` lifts its target's relation element-wise
+and the kind carries over unchanged. The lifted relation is in fact block-diagonal by element,
+and no kind of A.3 can say so: `many_to_one` over two Arrays leaves open whether a well of one
+element reached the tube of another. The bound survives and the block structure does not. This
+is the same boundary A.3 draws when `C_p` is taken as a set with no names in it -- a kind can
+bound a relation, and cannot locate one.
+
+### A.7 What is not proved here
+
+A statement of the form *the derived kind bounds what a run does to content* cannot be made
+against this document's semantics, because section 9 gives a value no content to move. Making
+it would require interpreting a type as values carrying an indexed family over `C_p`, which
+needs the number of compartments to be part of a type. Spec 29.9 rule 2 forbids a non-empty
+`compartments` mapping in this revision, so that number does not exist in v0 and the
+interpretation cannot be written.
+
+Until it can, Proposition K2 is the strongest form available: the derivation is sound relative
+to the declarations, and the declarations are trusted at the boundary of 2.4. This is the same
+shape as Proposition 2c, which is proved assuming faithfulness, and it is a sharper boundary
+than that one -- faithfulness is a conjecture about a model that exists, while here the model
+does not yet exist to conjecture about.
+
+```
+open   a content semantics for compartments
+       what spec 29 would prove against a model in which values carry content; it waits on
+       compartment counts, which 29.9 rule 2 keeps out of this revision
+```
 
 ---
 

@@ -2391,8 +2391,8 @@ k <= k'   iff   origins(k) <= origins(k'), targets(k) <= targets(k'),
 >
 > `gamma` is **monotone**: `k <= k'` gives `gamma(k)` contained in `gamma(k')`, over every
 > `C_p` and `C_q` on which both kinds denote. Where `C_p` and `C_q` each have at least two
-> elements it is an **order embedding**: the containment holds only where `k <= k'` does,
-> and `gamma` is injective.
+> elements it is an **order embedding** on the kinds that denote there: between two of them
+> the containment holds only where `k <= k'` does, and `gamma` is injective on them.
 
 *Proof.* The lattice by inspection of the six triples, which are closed under the componentwise
 minimum and maximum of the two bound orders and the extent order; `one_to_many` and
@@ -2450,8 +2450,9 @@ join(k1, k2)      bounds at their maximum, extents unioned
 monotone. `compose` and `merge` by enumeration over every pair of relations on compartment sets
 of one, two and three elements on each side -- rectangular ones included, a plate against a
 tube being one. That settles every size: a bound is broken by at most two compartments on the
-side it counts, together with the ones they meet at, and `gamma` is closed downwards, so a
-counterexample over any `C_p`, `C_q` and `C_r` restricts to one inside the range enumerated. []
+side it counts, together with the ones they meet at, and the diagonal by a single pair, with
+the one it passes through under `compose`. `gamma` is closed downwards, so a counterexample
+over any `C_p`, `C_q` and `C_r` restricts to one inside the range enumerated. []
 
 Two consequences are worth stating, because the specification argues from both.
 
